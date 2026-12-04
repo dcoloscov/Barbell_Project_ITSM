@@ -1,5 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
+from pathlib import Path
 
 import graph as g
 import simulate as s
@@ -10,6 +11,12 @@ ACCENT = "#1F3A5F"      # poster navy
 ACCENT_LIGHT = "#5B7FA8"  # lighter navy for the second series
 PALE = "#E9EEF4"        # poster block background
 GRAY = "#6B7280"
+
+ROOT = Path(__file__).resolve().parent.parent      # repo root, wherever main.py is run from
+IMG = ROOT / "poster" / "images"
+TAB = ROOT / "poster" / "tables"
+IMG.mkdir(parents=True, exist_ok=True)
+TAB.mkdir(parents=True, exist_ok=True)
 
 plt.rcParams.update({
     "font.size": 20,                     # keep your current size
@@ -81,8 +88,8 @@ def cross_plot(T, t_exact, k):
     ax.set_ylabel(f"Mean crossing time ($k = {k}$)")
     ax.legend(loc="upper right", fontsize="small")
     fig.tight_layout()
-    fig.savefig("../poster/images/cross_plot.pdf")
-    fig.savefig("../poster/images/cross_plot.png", dpi=400)
+    fig.savefig(IMG/"cross_plot.pdf")
+    fig.savefig(IMG/"cross_plot.png", dpi=400)
     plt.close(fig)
 
 def distance_plot(rng):
@@ -115,14 +122,14 @@ def distance_plot(rng):
                 arrowprops=dict(arrowstyle="->", color="black"), color="black")
     ax.legend(loc="lower left", fontsize="small")
     fig.tight_layout()
-    fig.savefig("../poster/images/dist_plot.pdf")
-    fig.savefig("../poster/images/dist_plot.png", dpi=400)
+    fig.savefig(IMG/"dist_plot.pdf")
+    fig.savefig(IMG/"dist_plot.png", dpi=400)
     plt.close(fig)
    
     report = sorted(set(N_REPORT) | {t_mix})
     report = [el for el in report if el <= N_MAX]
 
-    f = open("../poster/tables/table_dist.tex", "w")
+    f = open(TAB/"table_dist.tex", "w")
     for m in report:
         tag = ""
         n_se = (D_mean[m] - Delta[m]) / D_se[m]
@@ -138,7 +145,7 @@ def main():
     rng = np.random.default_rng(SEED)
     data = {k : t_cross_data(k, N_WALKERS, rng) for k in KS}
 
-    f = open("../poster/tables/table_cross.tex", "w") # prepare a LaTex table
+    f = open(TAB/"table_cross.tex", "w") # prepare a LaTex table
     for k in KS:
         t_exact, T = data[k]
         mean, se, n_se = t_cross_analyze(T, t_exact)
