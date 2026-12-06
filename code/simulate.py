@@ -45,3 +45,12 @@ def dist_results(pi, nbrs, rng, N, R, n_max, start=0):
     mean = walks.mean(axis = 0)
     se = walks.std(axis = 0, ddof=1)/np.sqrt(R) # set ddof = 1 for sample sd
     return mean, se
+
+def long_walk(nbrs, rng, n_steps, start = 0):
+    cur = start
+    vis = [cur]
+    for _ in range(n_steps):
+        next_pos = rng.integers(len(nbrs[cur]))
+        cur = nbrs[cur][next_pos]
+        vis.append(cur)
+    return np.array(vis)

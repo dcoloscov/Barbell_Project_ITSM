@@ -1,13 +1,13 @@
 import numpy as np
 
-def crossing_times(P):
+def crossing_times(P, b = 1):
     k = len(P) // 2
     Q = P[:k, :k]
     t = np.linalg.solve(np.eye(k) - Q, np.ones(k)) # solves (I - Q)t = 1
-    # check that expected values of the interior nodes give k^2
-    assert np.allclose(t[:k-1], k**2)
+    # check that expected values of the interior nodes give (k^2 + b - 1)/b
+    assert np.allclose(b * t[:k - b], (k**2 + b - 1))
     # check that expected value from the bridge node gives k^2 - k + 1
-    assert np.isclose(t[k - 1], k**2 - k + 1)
+    assert np.allclose(b * t[k - b:], (k**2 - k + b))
     return t
 
 def lambda2(P):
