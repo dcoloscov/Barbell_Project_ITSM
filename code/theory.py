@@ -37,3 +37,38 @@ def mixing_time(Delta, eps = 0.25):
     """First n with Delta(n) <= eps."""
     assert Delta[-1] <= eps, "distances history too short for this epsilon"
     return int(np.argmax(Delta <= eps))
+
+def hitting_times_to(P, v):
+    """h[x] = E_x[tau_v], expected steps from x to node v (h[v] = 0).
+    First-step analysis: (I - Q) h = 1 on all nodes except v."""
+    # boolean vector with true where nodes are not v
+    keep = np.arange(len(P)) != v
+    # builds Q eliminating row and column of v from P
+    Q = P[np.ix_(keep, keep)]
+    h = np.zeros(len(P))
+    # solves for h
+    h[keep] = np.linalg.solve(np.eye(len(Q)) - Q, np.ones(len(Q)))
+    return h
+
+def effective_resistance(A, u, v):
+    """Effective resistance R(u <-> v) with unit resistors on every edge.
+    Ground v (voltage 0), push 1 A into u; R is then the voltage at u."""
+    # graph Laplacian L = D - A
+    L = np.diag(A.sum(axis=1)) - A
+    keep = np.arange(len(A)) != v
+    # currents
+    rhs = np.zeros(len(A))
+    rhs[u] = 1.0
+    # voltages
+    phi = np.zeros(len(A))
+    # solve for all other voltages using Kirchhoff, keeping phi(v) = 0 since grounded
+    phi[keep] = np.linalg.solve(L[np.ix_(keep, keep)], rhs[keep])
+    # return voltage which is equal to resistence by the Ohm's law
+    return phi[u]
+
+def fmt(val, se, two_if_small=True):
+    """Formats the output to the suitable one"""
+    exp = int(np.floor(np.log10(se)))
+    sig = 2 if (two_if_small and se / (10 ** exp) < 2.5) else 1
+    decimals = max(0, sig - 1 - exp)
+    return f"${val:.{decimals}f} \\pm {se:.{decimals}f}$"

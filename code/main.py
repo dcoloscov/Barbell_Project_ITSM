@@ -40,7 +40,6 @@ N_WALKERS = 10000
 V_0 = 0
 K_PLOT = 4
 
-
 #delta settings
 EPS = 0.25
 R = 30
@@ -54,6 +53,8 @@ K_PI = 4
 N_STEPS = 10**6
 BURN_IN = 1000 # setting it far above mixing time and expected crossing time
 N_BATCHES = 50
+
+N_COMMUTE = 10000
 
 # =============================================================================
 # ===================================DATA======================================
@@ -103,7 +104,7 @@ def bridges_data(rng):
 
             print(f"k={k}, b={b}: {mean:.2f} ± {se:.2f}   theory {t_exact:g}   "
                   f"n_se={n_se:+.2f}   gap {gap:.3f}   2b/k^2 {2 * b / k**2:.3f}")
-            f.write(f"{k} & {b} & {t_exact:.4g} & ${mean:.2f} \\pm {se:.2f}$ & ${n_se:+.1f}$ "
+            f.write(f"{k} & {b} & {t_exact:.4g} & {t.fmt(mean, se)} & ${n_se:+.1f}$ "
                     f"& {gap:.3f} & {2 * b / k**2:.3f} \\\\\n")
     f.close()
 
@@ -138,8 +139,34 @@ def pi_data(rng, k=4, n_steps=10**6, burn_in=1000, n_batches=50):
                         ("Batch means $s_B/\\sqrt{B}$", se_batch, ratio)):
         n_se = (est - theory) / se
         print(f"pi(A), {name}: {est:.4f} ± {se:.4f}   theory {theory:.1f}   n_se={n_se:+.2f}")
-        f.write(f"{name} & ${est:.4f} \\pm {se:.4f}$ & ${n_se:+.1f}$ & {r:.1f} \\\\\n")
+        f.write(f"{name} & {t.fmt(est, se)} & ${n_se:+.1f}$ & {r:.1f} \\\\\n")
     f.close()
+
+def commute_data(rng, k=K_PLOT):
+    """Commute-time identity E_u[tau_v] + E_v[tau_u] = 2|E| R(u <-> v)
+    (Levin et al., Prop. 10.7), exact and simulated, for one and two bridges."""
+    u, v = 0, 2 * k - 1                      # interior node of A, interior node of B
+    f = open(TAB / "table_commute.tex", "w")
+    for b in (1, 2):
+        A = g.build_barbell(k, b)
+        P, pi = g.transition_matrix(A)
+        nbrs = g.build_neighbor_list(A)
+        E = A.sum() / 2
+        R = t.effective_resistance(A, u, v)
+        if b == 1:
+            assert np.isclose(R, 1 + 4 / k)  # series: 2/k + 1 + 2/k (Doyle & Snell)
+        exact = t.hitting_times_to(P, v)[u] + t.hitting_times_to(P, u)[v]
+        assert np.isclose(2 * E * R, exact)  # the identity itself
+        sim = s.commute_sample(nbrs, u, v, N_COMMUTE, rng)
+        se = sim.std(ddof=1) / np.sqrt(N_COMMUTE)
+        mean = sim.mean()
+        n_se = (mean - exact) / se
+        print(f"b={b}: |E|={E:.0f}, R={R:.3f}, 2|E|R={2*E*R:.2f}, exact={exact:.2f}, "
+              f"simulated={mean:.2f} ± {se:.2f} ({n_se:+.1f} s.e.)")
+        f.write(f"{b} & {E:.0f} & {R:.2f} & {2*E*R:.1f} & {exact:.1f} & "
+                f"{t.fmt(mean, se)} & ${n_se:+.1f}$ \\\\\n")
+    f.close()
+
 
 # =============================================================================
 # ==================================PLOTS======================================
@@ -159,8 +186,8 @@ def cross_plot(T, t_exact, k):
     lower = run_mean - 2 * run_se
 
     fig, ax = plt.subplots(figsize=(8.75, 5.625))
-    ax.plot(m, run_mean, lw=1.5, label=r"Running mean $\overline{T}_N$")
-    ax.fill_between(m, lower, upper, alpha=0.3, label=r"$\pm 2$ s.e.")
+    ax.plot(m, run_mean, lw=1.5, color=ACCENT, label=r"Running mean $\overline{T}_N$")
+    ax.fill_between(m, lower, upper, color=ACCENT_LIGHT, alpha=0.3, label=r"$\pm 2$ s.e.")
     ax.axhline(t_exact, color="black", ls="--", label=rf"Theory $k^2 = {t_exact:.0f}$")
     ax.set_xscale("log")
     ax.set_ylim(bottom=0)
@@ -189,10 +216,10 @@ def distance_plot(rng, b = 1):
     t_mix = t.mixing_time(Delta, eps=EPS)
 
     fig, ax = plt.subplots(figsize=(8.75, 5.625))
-    ax.semilogy(n, Delta[:N_MAX + 1], lw=2, label=r"Exact $\Delta(n)$")
-    ax.errorbar(n, D_mean, yerr=2 * D_se, fmt="o", ms=5, capsize=3,
+    ax.semilogy(n, Delta[:N_MAX + 1], lw=2, color=ACCENT, label=r"Exact $\Delta(n)$")
+    ax.errorbar(n, D_mean, yerr=2 * D_se, fmt="o", ms=5, capsize=3, color=ACCENT,
                 label=r"Simulated $\hat\Delta(n) \pm 2\,$s.e.")
-    ax.semilogy(n, 0.5 * lam2**n, "--", color="gray",
+    ax.semilogy(n, 0.5 * lam2**n, "--", color=ACCENT, alpha=0.6,
                 label=rf"$\frac{{1}}{{2}}\lambda_2^{{\,n}}$,  $\lambda_2 = {lam2:.3f}$")
     ax.set_xlabel("Step $n$")
     ax.set_ylabel("Distance to equilibrium")
@@ -220,7 +247,7 @@ def distance_plot(rng, b = 1):
             print(f"n={m:2d} (t_mix({EPS})): exact {Delta[m]:.4f}  simulated {D_mean[m]:.4f} ± {D_se[m]:.4f}  n_se={n_se:+.2f}")
         else:
             print(f"n={m:2d}: exact {Delta[m]:.4f}  simulated {D_mean[m]:.4f} ± {D_se[m]:.4f}  n_se={n_se:+.2f}")
-        f.write(f"{m}{tag} & {Delta[m]:.4f} & ${D_mean[m]:.4f} \\pm {D_se[m]:.4f}$ & ${n_se:+.1f}$ \\\\\n")
+        f.write(f"{m}{tag} & {Delta[m]:.4f} & {t.fmt(D_mean[m], D_se[m])} & ${n_se:+.1f}$ \\\\\n")
     f.close()
 
 
@@ -320,7 +347,7 @@ def main():
         mean, se, n_se = t_cross_analyze(T, t_exact)
         print(f"k={k}: {mean:.2f} ± {se:.2f}   theory {t_exact:.0f}   n_se={n_se:+.2f}")
         # writing a LaTex row
-        f.write(f"{k} & {N_WALKERS} & ${mean:.2f} \\pm {se:.2f}$ & {t_exact:.0f} & ${n_se:+.1f}$ \\\\\n")
+        f.write(f"{k} & {N_WALKERS} & {t.fmt(mean, se)} & {t_exact:.0f} & ${n_se:+.1f}$ \\\\\n")
     f.close()
 
     t_exact, T = data[K_PLOT]
@@ -336,8 +363,11 @@ def main():
     seed_check()
     print("==============================PI DATA===============================")
     pi_data(rng, K_PI, N_STEPS, BURN_IN, N_BATCHES)
-    print("==============================BRDIGES DIST==========================")
+    print("==============================BRIDGES DIST==========================")
     bridges_dist_plot(rng)
+    print("==============================COMMUTE TIME==========================")
+    commute_data(rng)
+
     
 if __name__ == "__main__":
     main()

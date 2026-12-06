@@ -54,3 +54,15 @@ def long_walk(nbrs, rng, n_steps, start = 0):
         cur = nbrs[cur][next_pos]
         vis.append(cur)
     return np.array(vis)
+
+def commute_sample(nbrs, u, v, N, rng):
+    """Commute times of N independent walkers: steps to go u -> v -> u."""
+    times = np.empty(N, dtype=int)
+    for i in range(N):
+        x, steps = u, 0
+        for target in (v, u):
+            while x != target:
+                x = nbrs[x][rng.integers(len(nbrs[x]))]
+                steps += 1
+        times[i] = steps
+    return times
