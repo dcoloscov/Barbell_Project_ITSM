@@ -1,0 +1,390 @@
+% Stochastic Methods -- project paper
+%
+% At most FIVE pages of A4 in two columns, everything included: figures,
+% tables, references, the tools sentence. Compile with pdflatex, twice.
+%
+% Lives in paper/ next to poster/: figures and tables are read from
+% ../poster/images and ../poster/tables, i.e. exactly what code/main.py writes.
+% Lines marked TODO are still to be done; nothing marked TODO is a result.
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=20mm,columnsep=8mm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+
+\graphicspath{{images/}{../poster/images/}}
+\newcommand{\tablefile}[1]{\csname @@input\endcsname ../poster/tables/#1}
+\newcommand{\Tbar}{\overline{\mkern1.5mu T\mkern1mu\rule{0pt}{1.85ex}}}
+\newcommand{\dtv}{d_{\mathrm{TV}}}
+\newcommand{\tmix}{t_{\mathrm{mix}}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\todo}[1]{\textbf{[TODO: #1]}}
+
+% The title is the question, not the topic.
+\title{\vspace{-1.5em}How long is a message trapped inside one community?}
+\author{Daniil Coloscov \quad\textperiodcentered\quad 25-982-927
+        \quad\textperiodcentered\quad \texttt{daniil.coloscov@usi.ch}}
+\date{Stochastic Methods, Autumn 2026--27}
+
+\begin{document}
+\twocolumn[
+  \begin{@twocolumnfalse}
+    \maketitle
+    \begin{center}
+      \begin{minipage}{0.8\textwidth}
+        \begin{abstract}
+        \noindent
+            We model a message passed from one person to another between two communities joined by a single link as a simple random walk on a barbell graph.
+            We ask how long the message needs to leave its community and how fast the walk reaches equilibrium.
+            Theory gives an expected crossing time equal to the square of the community size. For fifteen people, simulation gives $226.6 \pm 2.3$ steps, within one standard error of the theoretical value of 225.
+            The distance to equilibrium decays at the rate set by the second-largest eigenvalue modulus of the transition matrix.
+            Adding a second bridge roughly halves the crossing time and makes the walk settle about twice as fast.
+            We also replicate a known identity linking commute times to electrical resistance.
+        \end{abstract}
+      \end{minipage}
+    \end{center}
+    \vspace{1em}
+  \end{@twocolumnfalse}
+]
+
+\section{Introduction}
+% What is known, then what is asked.
+A random walk on a graph is a simple model of how a message, a rumour or an opinion spreads in a network, passed from one person to the next. 
+If the network has communities that are well connected inside but have only a few links between them, a message started in one community stays there for a long time before it gets out. 
+This captures the idea of an ``echo chamber'', where repeated contact among like-minded users reinforces existing views~\cite{cinelli}.
+
+We use three results from the lecture notes~\cite{notes}: the stationary distribution of a random walk on a graph from detailed balance, expected hitting times from first-step analysis, and the geometric convergence to equilibrium with rate given by the second-largest eigenvalue modulus of the transition matrix. 
+
+Ross~\cite{ross} covers the first two: the random walk on a weighted graph is time reversible (Example~4.38), and expected times spent in transient states follow by conditioning on the first transition (\S4.6).
+
+Levin, Peres and Wilmer~\cite{lpw} define the mixing time we use and connect slow mixing with bottlenecks~\cite[\S7.2]{lpw}, parts of the graph that are joined to the rest by little probability flow. 
+The barbell graph with one bridge is the simplest example of such a graph, and it appears in~\cite[Example~24.3]{lpw}, where the time to reach one community from the other and the mixing time are both stated to be of order $k^2$.
+
+Two further views of such graphs come from electric networks and from clustering. 
+Doyle and Snell~\cite{doylesnell} treat the walk as current in a network of unit resistors, which turns questions about the walk, such as escape probabilities, into questions about effective resistance. 
+Spectral clustering~\cite{luxburg} looks for communities as a partition in which a random walk ``stays long within the same cluster and seldom jumps between clusters''.
+
+We ask \emph{how long a message is trapped inside the community where it starts, and how long until the walk forgets which community that was.} 
+We compute the crossing time exactly, and the spectral gap from the eigenvalues, which turns the orders of Levin et al.\ into explicit values, then check both against simulation, extend them to two bridges, and replicate the commute time identity of~\cite{lpw} on the barbell.
+
+\section{Models and methods}
+% Develop it: the model, the theory, the simulation.
+\paragraph{The graph.}
+For $k \ge 3$ the barbell graph has $2k$ nodes in two communities, $A = \{0, \dots, k-1\}$ and $B = \{k, \dots, 2k-1\}$. 
+Each community is a complete graph $K_k$, and a single bridge edge joins node $k-1 \in A$ to node $k \in B$ (Figure~\ref{fig:barbell}). 
+There are $|E| = k(k-1) + 1$ edges.
+The two bridge nodes have degree $k$ and every interior node degree $k-1$.
+
+\begin{figure}[!htb]
+  \centering
+\includegraphics[width=0.85\linewidth]{barbell.pdf}
+  \caption{The barbell graph for $k = 4$: two complete communities joined by one bridge. The message starts at the interior node $v_0$ of $A$.}
+  \label{fig:barbell}
+\end{figure}
+
+\paragraph{The walk.}
+The message moves as a simple random walk $(X_n)_{n \ge 0}$: at each step it goes to a neighbour of its current node chosen uniformly at random,
+\begin{equation}
+  \Prob(X_{n+1} = y \mid X_n = x) = P(x,y) = \frac{\mathbf 1\{x \sim y\}}{\deg(x)} .
+\end{equation}
+It starts at the interior node $v_0 = 0$ of $A$. 
+The chain is irreducible because the bridge connects the two communities, and aperiodic because $K_k$ contains triangles for $k \ge 3$, so the graph is not bipartite.
+Detailed balance, $\pi_x P(x,y) = \pi_y P(y,x)$, holds for
+\begin{equation}
+  \pi_v = \frac{\deg(v)}{2|E|}, \qquad |E| = k(k-1)+1,
+\end{equation}
+which is therefore the unique stationary distribution \cite[Ex.~7.13]{notes}. By symmetry $\pi(A) = \pi(B) = \tfrac12$.
+
+\paragraph{Crossing time.}
+Let $T = \min\{n \ge 0 : X_n \in B\}$ be the first time the message reaches the other community, and $t_j = \E[T \mid X_0 = j]$, so $t_j = 0$ for $j \in B$ and $t_j = 1 + \sum_i P(j,i)\, t_i$ for $j \in A$ (first-step analysis~\cite[\S7.4]{notes}). 
+By symmetry all interior nodes of $A$ share one value $t_I$. 
+Call the bridge node's value $t_E$. 
+From an interior node the walk moves to another interior node with probability $\frac{k-2}{k-1}$ and to the bridge node with probability $\frac{1}{k-1}$. 
+From the bridge node it crosses with probability $\frac1k$. 
+Hence
+\begin{align}
+  t_I &= 1 + \tfrac{k-2}{k-1}\, t_I + \tfrac{1}{k-1}\, t_E, \\
+  t_E &= 1 + \tfrac{k-1}{k}\, t_I,
+\end{align}
+whose solution is
+\begin{equation}
+  \E[T] = t_I = k^2, \qquad t_E = k^2 - k + 1 .
+  \label{eq:cross}
+\end{equation}
+The code also solves the system $(I - Q)\,t = \mathbf 1$, with $Q$ being the restriction of $P$ to $A$ \cite[Thm.~7.16]{notes}, and checks both values.
+Intuitively, the walk gets to the bridge node about once every $k$ steps and crosses with probability $1/k$ each time, so it needs about $k \cdot k$ steps.
+
+\paragraph{Settling.}
+Let $\mu_n = P^n(v_0, \cdot)$ be the distribution of $X_n$ and
+\begin{equation}
+  \Delta(n) = \dtv(\mu_n, \pi) = \tfrac12 \sum_v |\mu_n(v) - \pi_v|
+\end{equation}
+its total variation distance from equilibrium, computed exactly by iterating $\mu_{n+1} = \mu_n P$. 
+
+The mixing time is $\tmix(\varepsilon) = \min\{n : \Delta(n) \le \varepsilon\}$ with the usual threshold $\varepsilon = \tfrac14$~\cite[\S4.5]{lpw}. The definition there (and in~\cite[Def.~7.7]{notes}) takes the worst starting state, which is an interior node for the barbell. 
+Since the chain is reversible, $P$ has real eigenvalues $1 = \lambda_1 > \lambda_2 \ge \dots \ge \lambda_{2k} > -1$, and $\Delta(n)$ decays geometrically at rate $\lambda_\star = \max_{j \ge 2} |\lambda_j|$, the second-largest eigenvalue modulus \cite[Thm.~7.8]{notes}. 
+We expect the message to spread over $A$ within a couple of steps. 
+Since $\pi(A) = \tfrac12$, the distance is about  $\tfrac12$ then, and after that it shrinks by a factor of $\lambda_\star$ per step, giving
+\begin{equation}
+  \Delta(n) \approx \tfrac12\, \lambda_\star^{\,n} .
+  \label{eq:decay}
+\end{equation}
+For $k = 4$ the eigenvalues of $P$ give $\lambda_2 = 0.887$ and $|\lambda_{2k}| = 0.470 < \lambda_2$, so $\lambda_\star = \lambda_2$. The exact distances give $\tmix(\tfrac14) = 7$.
+The imbalance between the communities changes only when the walk crosses the
+bridge, which happens in each direction about once every $\E[T] = k^2$ steps.
+Treating each community as one state, a two-state chain switching with probability $1/k^2$ each way has second eigenvalue $1 - 2/k^2$, so we expect
+\begin{equation}
+  1 - \lambda_2 \approx \frac{2}{k^2}.
+  \label{eq:gap}
+\end{equation}
+
+\paragraph{Two bridges.}
+We define a graph with \(b\) bridges, \(G_{k,b}\) (\(1 \le b \le k-1\)): two copies of \(K_k\), where \(b\) nodes of each community are each joined to one node of the other community, a different one for each bridge (for \(b = 1\) this is the barbell graph discussed above). 
+So the interior nodes have \(\deg(i) = k - 1\) and the bridge nodes \(\deg(e) = k\).
+The total number of edges in such a graph is $|E| = k(k-1)+b$.
+A bridge node has \(b-1\) other bridge nodes, \(k-b\) interior nodes and one node of \(B\) as neighbours, so
+first-step analysis gives
+\begin{align}
+  t_I &= 1 + \tfrac{k-1-b}{k-1}\, t_I + \tfrac{b}{k-1}\, t_E, \\
+  t_E &= 1 + \tfrac{b-1}{k}\, t_E + \tfrac{k-b}{k}\, t_I,
+\end{align}
+whose solution is
+\begin{equation}
+  \E[T] = t_I = \frac{k^2+b-1}{b}, \qquad t_E = \frac{k^2-k+b}{b}.
+  \label{eq:crossb}
+\end{equation}
+For \(b = 1\) this gives back \(k^2\). For \(b = 2\) the theory predicts
+\begin{equation}
+  \E[T] = \frac{k^2+1}{2},
+  \label{eq:cross2}
+\end{equation}
+about half the time with one bridge. 
+Since the gap was about $2/\E[T]$ for one bridge, we expect it to roughly double, $1 - \lambda_2 \approx 4/k^2$. 
+
+\paragraph{Commute time.}
+As a known result to replicate we use the commute time identity (Proposition~10.7 in~\cite{lpw}),
+\begin{equation}
+  \E_u[\tau_v] + \E_v[\tau_u] = 2|E|\, R(u \leftrightarrow v),
+  \label{eq:commute}
+\end{equation}
+where $\tau_v$ is the first time the walk is at node $v$ (so $T = \tau_B$ in this notation) and $R(u \leftrightarrow v)$ is the effective resistance between $u$ and $v$ when every edge is a unit resistor~\cite{doylesnell}.
+
+We take $k = 4$, $u = v_0$ and $v = 2k-1$, an interior node of $B$.
+The hitting times on the left come from first-step analysis as for the crossing time, now with the single target $v$.
+For the right side we ground $v$, inject a unit current at $u$ and solve Kirchhoff's equations $L\varphi = e_u$ on all nodes except $v$, where $L = D - W$ is the graph Laplacian~\cite[\S3.1]{luxburg}, with $W$ the adjacency matrix and $D$ the diagonal matrix of degrees.
+Note that by Ohm's law $R = \varphi(u)$.
+
+With one bridge the path from $u$ to $v$ is in series, $R = 2/k + 1 + 2/k$, since two nodes of $K_k$ are at resistance $2/k$.
+With two bridges the two routes act in parallel, and by Rayleigh's monotonicity law~\cite{doylesnell} $R$ can only decrease.
+
+\paragraph{Simulation.}
+All randomness comes from one NumPy generator (\texttt{default\_rng}, PCG64) with seed 2026 (plus one check with seed 2027).
+
+For the crossing time, for each $k \in \{3, 4, 7, 8, 15\}$ we run $N = 10^4$ independent walkers from $v_0$ until each first enters $B$, and report the sample mean $\Tbar_N$ with standard error $s/\sqrt N$, $s$ the sample standard deviation. 
+Because the walkers are independent, the crossing times are i.i.d.\ and this standard error is valid.
+
+For settling ($k = 4$) one replicate moves $N = 10^4$ independent walkers from $v_0$ for $25$ steps. 
+At each step $n$ the empirical distribution $\hat\mu_n$ of their positions gives the plug-in estimate $\hat\Delta(n) = \tfrac12 \sum_v |\hat\mu_n(v) - \pi_v|$.
+We run $R = 30$ independent replicates and report the mean of $\hat\Delta(n)$ over them, with standard error $s_R/\sqrt R$ from the spread across replicates. 
+There is no burn-in: the walk starts at $v_0$ on purpose, since the approach to equilibrium is what is measured.
+
+For $b$ bridges we run $N = 10^4$ walkers for each $k \in \{3, 4, 7, 8\}$ and $b \in \{1, 2\}$, and the case $k = 8$, $b = 1$ forty more times to check an outlier (Table~\ref{tab:bridges}).
+For Figure~\ref{fig:bridges} the settling simulation is repeated for $k = 4$ with $b = 1$ and $b = 2$, again with $R = 30$ replicates of $N = 10^4$ walkers, but for $35$ steps, to show where each estimate reaches the noise floor.
+
+For $\pi(A)$ we follow one walk for $k = 4$ from $v_0$, discard a burn-in of $1000$ steps (far longer than $k^2 = 16$ and $\tmix = 7$), and record for the next $n = 10^6$ steps whether the walk is in $A$. 
+Consecutive steps are correlated, so besides the naive $s/\sqrt n$ we use batch means: $B = 50$ batches of $20\,000$ steps, and $\mathrm{s.e.} = s_B/\sqrt B$ with $s_B$ the standard deviation of the batch means.
+
+Last, for the commute time we run $N=10^4$ independent walkers for $k=4$ and $b\in\{1,2\}$ from $v_0$ to node $2k-1$ and back, and report the sample mean with standard error $s/\sqrt{N}$ as for the crossing time.
+
+Each difference between simulation and theory is reported in standard errors, (simulated $-$ theory)/s.e. In the text and tables $\pm$ gives one standard error, while in the figures the bars and bands show $\pm 2$ standard errors.
+
+\section{Analysis}
+% Investigate: estimates, convergence, comparison, gaps.
+
+\paragraph{Crossing time.}
+Table~\ref{tab:cross} sets each simulated mean crossing time beside the exact $k^2$ of~\eqref{eq:cross}. 
+All five lie within two standard errors of theory.
+The largest difference is $1.3$ standard errors at $k = 7$. 
+The quadratic growth is also clear: a message started in a community of $15$ needs about $225$ steps to leave it, and only $9$ in a community of $3$.
+
+Figure~\ref{fig:cross} shows for $k = 4$ how the running mean converges, as the law of large numbers says it should. The $\pm 2$ s.e.\ band gets narrower like $1/\sqrt N$ and contains the theoretical value for every $N$, and from $N = 225$ on the running mean stays within one step of $16$.
+
+\begin{figure}[!tb]
+\centering\small\setlength{\tabcolsep}{4pt}
+  \captionof{table}{Mean crossing time, simulated ($N$ walkers) against the exact $k^2$. All differences are within two standard errors.}
+  \label{tab:cross}
+  \begin{tabular}{@{}rcccc@{}}
+    \toprule
+    $k$ & $N$ & Simulated $\Tbar_N$ & Theory $k^2$ & Diff.\ (s.e.) \\
+    \midrule
+    \tablefile{table_cross}
+    \bottomrule
+  \end{tabular}
+  \includegraphics[width=\linewidth]{cross_plot.pdf}
+  \captionof{figure}{Running mean $\Tbar_N$ of the crossing time for $k = 4$ (log scale in $N$) with a $\pm 2$ s.e.\ band: it approaches $\E[T] = k^2 = 16$ as the number of walkers $N$ grows.}
+  \label{fig:cross}
+\end{figure}
+
+\paragraph{Settling.}
+Table~\ref{tab:dist} and Figure~\ref{fig:dist} compare the simulated distance to equilibrium with the exact one for $k = 4$. 
+The simulated values follow the exact curve for all $n$, and on the log scale the exact curve is parallel to $\tfrac12\lambda_2^{\,n}$, so the decay rate in~\eqref{eq:decay} is confirmed. 
+The distance goes below $\tfrac14$ at $\tmix = 7$. 
+Still, this does not mean that the message has left $A$, since after seven steps it is still more likely to be in $A$ than in $B$.
+It only means that for any set of nodes, the probability of finding the message there is within $\tfrac14$ of its equilibrium value.
+
+One value lies just outside two standard errors: at $n = t_{\mathrm{mix}} = 7$ the simulated distance is $2.1$ standard errors above the exact value, surrounded by smaller positive differences at $n = 5, 10, 15$. 
+Because all steps come from the same $30$ replicates, their errors are positively correlated, so these values reflect one upward fluctuation rather than separate misses. 
+Rerunning the simulation with seed $2027$ gives $+1.2$ standard errors at $n = 7$ and within one standard error at every other reported step, confirming the $+2.1$ deviation is not systematic.
+
+Near equilibrium the plug-in estimator is biased upward: because of the absolute value, the sampling noise in $\hat\mu_n$ always adds a positive amount. 
+Even when $\mu_n = \pi$, binomial sampling noise at the $2k$ nodes gives a floor of about $0.011$ for $k = 4$ and $N = 10^4$ under the normal approximation.
+Because of this noise floor we stop the simulation at $n = 25$, where the exact distance, $0.027$, is still well above it.
+\begin{figure}[!htb]
+\centering\small\setlength{\tabcolsep}{4pt}
+\captionof{table}{Distance to equilibrium for $k = 4$, exact against simulated ($R = 30$ replicates of $N = 10^4$ walkers): one value, at $\tmix$, lies just beyond two standard errors (see text).}
+  \label{tab:dist}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    $n$ & Exact $\Delta(n)$ & Simulated $\hat\Delta(n)$ & Diff.\ (s.e.) \\
+    \midrule
+    \tablefile{table_dist}
+    \bottomrule
+  \end{tabular}
+  \includegraphics[width=\linewidth]{dist_plot.pdf}
+  \captionof{figure}{Distance to equilibrium for $k = 4$ (log scale): the
+    estimate $\hat\Delta(n)$ ($R = 30$ replicates of $N = 10^4$ walkers,
+    $\pm 2$ s.e.) follows the exact $\Delta(n)$ and decays at rate
+    $\lambda_2 = 0.887$.}
+  \label{fig:dist}
+\end{figure}
+
+\paragraph{Stationary mass of $A$.}
+Table~\ref{tab:pi} shows the fraction of time one long walk spends in $A$. With the naive standard error the estimate is $5.9$ standard errors from $\tfrac12$, which would wrongly reject the theory.
+
+With batch means it is $1.4$ standard errors away. 
+The batch-means standard error is $4.2$ times larger, because the walk stays in one community for about $k^2$ steps at a time, so the $10^6$ steps are worth only about $56\,000$ independent ones.
+
+The spectral gap predicts this factor: under the same two-state approximation as in~\eqref{eq:gap}, consecutive steps are correlated with factor $\lambda_2$, which inflates the standard error by $\sqrt{(1+\lambda_2)/(1-\lambda_2)} = 4.1$ for $k = 4$, close to the observed $4.2$.
+
+\begin{figure}[!htb]
+\centering\small\setlength{\tabcolsep}{3pt}
+  \captionof{table}{Fraction of time in $A$ from one walk of $10^6$ steps ($k = 4$, theory $\tfrac12$): the naive standard error is $4.2$ times too small, so the run is worth only about $56\,000$ independent steps.}
+  \label{tab:pi}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    Standard error & $\hat\pi(A)$ & Diff.\ (s.e.) & Ratio \\
+    \midrule
+    \tablefile{table_pi}
+    \bottomrule
+  \end{tabular}
+\end{figure}
+
+\paragraph{Two bridges.}
+Table~\ref{tab:bridges} sets the simulated crossing times for one and two bridges beside~\eqref{eq:crossb}. All differences are within two standard errors except one. For $k = 8$, $b = 1$ the simulated mean is $3.5$ standard errors above $k^2 = 64$. 
+To check this we reran this case $40$ times with independent walkers: the differences had mean $+0.04$ and standard deviation $0.95$ standard errors,
+with $2$ of $40$ beyond two, as expected by chance alone. 
+So we read the value as a rare fluctuation, not a bias. 
+
+Note that the second bridge roughly halves the
+crossing time, from $k^2$ to $(k^2+1)/2$.
+The table also gives the spectral gap $1 - \lambda_\star$. It is close to the two-state prediction $2b/k^2$ and roughly doubles with the second bridge. 
+For $k = 4$ it goes from $0.113$ to $0.232$, and for $k = 8$ from $0.029$ to $0.058$. 
+
+For $k = 3$, $b = 2$ we observe that the gap is set not by the imbalance between the
+communities but by a negative eigenvalue, $-0.667$, since the slowest part of the convergence there is an oscillation, and $\lambda_\star \ne \lambda_2$. 
+The imbalance eigenvalue $\lambda_2 = 0.577$ itself gives $0.423$, close to the predicted $0.444$. 
+
+The eigenvector of $\lambda_2$ shows what decays at this rate: for $k = 4$ it is positive on all of $A$ and negative on all of $B$, with smaller values at the bridge nodes, so $\lambda_2$ is the rate at which the imbalance between the two communities disappears. 
+Since $L_{\mathrm{rw}} = I - P$, this is also the second eigenvector of the random-walk Laplacian, and its sign is what normalized spectral clustering uses to split a graph into two communities~\cite[\S5.3, \S6]{luxburg}. Therefore, we conclude that the bridges are the bottleneck for both the crossing time and the mixing.
+
+Figure~\ref{fig:bridges} shows the faster decay directly and it also shows the bias of the plug-in estimator. The simulated distance follows the exact curve until it reaches the noise floor $\approx 0.011$, after about $15$ steps for $b = 2$ and about $30$ for $b = 1$, and then stops falling. 
+The floor depends on $N$ and on $\pi$.
+A second bridge raises the degree of only two nodes by one, so it hardly changes $\pi$, especially for large $k$, and both graphs share almost the same floor.
+\begin{figure}[!htb]
+\centering\small\setlength{\tabcolsep}{3pt}
+\captionof{table}{Crossing time and spectral gap with $b$ bridges. A second bridge roughly halves the crossing time and roughly doubles the gap. 
+One value, $k = 8$, $b = 1$, is beyond two standard errors (see text). 
+The $b = 1$ rows are simulated independently of Table~\ref{tab:cross}.}
+  \label{tab:bridges}
+  \begin{tabular}{@{}rrccccc@{}}
+    \toprule
+    $k$ & $b$ & $\frac{k^2+b-1}{b}$ & Simulated $\Tbar_N$ & Diff.\ (s.e.) & $1-\lambda_\star$ & $\frac{2b}{k^2}$ \\
+    \midrule
+    \tablefile{table_bridges}
+    \bottomrule
+  \end{tabular}
+\end{figure}
+\begin{figure}[!htb]
+  \centering
+  \includegraphics[width=\linewidth]{bridges_dist_plot.pdf}
+    \captionof{figure}{Distance to equilibrium for $k = 4$ with one and two bridges (log scale; points: simulation, $R = 30$ replicates of $N = 10^4$ walkers, $\pm 2$ s.e.). 
+    A second bridge makes the decay about twice as fast, $\lambda_\star = 0.768$ against $0.887$. 
+    Both estimates stop falling at the noise floor of the estimator (dotted).}
+  \label{fig:bridges}
+\end{figure}
+
+\paragraph{Commute time.}
+Table~\ref{tab:commute} confirms the identity~\eqref{eq:commute} on the barbell for $k = 4$, both exactly and within two standard errors in simulation. 
+
+By symmetry $\E_u[\tau_v] = \E_v[\tau_u]$, so the one-way hitting time to the interior node $v$ is $26$ steps with one bridge and $17.5$ with two, which is longer than the crossing time $\E[T]$ ($16$ and $8.5$ respectively), since the walk must still locate $v$ inside $B$ and may bounce back to $A$ before doing so.
+
+Unlike the crossing time, a second bridge cuts the commute time by only about a third ($52$ to $35$) rather than half: at $k = 4$ with one bridge, half of the resistance $R = 2/k + 1 + 2/k = 2$ lies inside the two communities rather than on the bridge, and adding an edge also increases $|E|$ from $13$ to $14$. 
+
+For larger $k$, the internal resistance vanishes as $1/k$ while the bridge resistance stays $1$ (or $1/2$ in parallel), so the reduction approaches half, matching $\E[T]$.
+\begin{figure}[!htb]
+\centering\small\setlength{\tabcolsep}{4pt}
+  \captionof{table}{Commute time between $v_0$ and node $2k-1$ for $k = 4$: the electrical side $2|E|R$ equals the exact sum of hitting times, and the simulation ($N = 10^4$) agrees within two standard errors.}
+  \label{tab:commute}
+  \begin{tabular}{@{}rcccccc@{}}
+    \toprule
+    $b$ & $|E|$ & $R$ & $2|E|R$ & Exact & Simulated & Diff.\ (s.e.) \\
+    \midrule
+    \tablefile{table_commute}
+    \bottomrule
+  \end{tabular}
+\end{figure}
+
+\section{Conclusions}
+% What was learned.
+A message that starts inside a community of $k$ people stays there for $k^2$ steps on average, because the walk gets to the bridge node about once every $k$ steps and crosses with probability $1/k$.
+The simulation confirms this within two standard errors for every $k$ in Table~\ref{tab:cross}, up to $k = 15$.
+
+The walk forgets its starting community faster than the crossing time suggests.
+For $k = 4$ the distance to equilibrium drops to about $\tfrac12$ in the first couple of steps and then shrinks by the factor $\lambda_2 = 0.887$ per step as the theory predicts, going below $\tfrac14$ after seven steps.
+These results agree with the order $k^2$ given by Levin et al.~\cite{lpw}, with the constants made explicit.
+
+
+A second bridge roughly halves the crossing time, to $(k^2+1)/2$, and roughly doubles the spectral gap, so the walk also settles about twice as fast.
+The commute time identity holds on the barbell, exactly and within two standard errors in simulation.
+At $k = 4$ the second bridge cuts the commute time by only a third, because half of the resistance lies inside the communities; for large $k$ this reduction approaches one half, as for the crossing time.
+
+About the method, correlation mattered in two ways. In a single long walk, consecutive steps are correlated because the walk stays in one community for about $k^2$ steps, so the naive standard error understates uncertainty and batch means are needed to avoid falsely rejecting the theory. 
+Similarly, estimates of the distance at different times are correlated when they come from the same replicates, so a single difference just past two standard errors should not be read as a discrepancy by itself.
+
+Next we would fit $\hat\lambda_2$ from the simulated decay, compare the gap with the Cheeger bound of~\cite{lpw}, test more bridges to check~\eqref{eq:crossb} beyond $b = 2$ and see how $1-\lambda_\star$ scales with $b$, and compute the bias of the plug-in estimator to follow the distance below the noise floor.
+
+\section*{Tools}
+Claude (Anthropic) and Gemini (Google) were used to explain course material and the literature, to review the code and write parts of it, and to edit the text of the poster and this paper; everything suggested by the models was tested and verified by the author, who chose the model and the questions and ran all simulations.
+
+\begin{thebibliography}{9}
+\bibitem{notes} F.~Richter, \emph{Stochastic Methods: Lecture Notes}, USI, 2026.
+\bibitem{ross} S.~M.~Ross, \emph{Introduction to Probability Models}, 12th ed.,
+  Academic Press, 2019.
+\bibitem{lpw} D.~A.~Levin, Y.~Peres, E.~L.~Wilmer, \emph{Markov Chains and
+  Mixing Times}, 2nd ed., American Mathematical Society, 2017.
+\bibitem{doylesnell} P.~G.~Doyle, J.~L.~Snell, \emph{Random Walks and
+  Electric Networks}, Mathematical Association of America, 1984.
+\bibitem{luxburg} U.~von Luxburg, A tutorial on spectral clustering,
+  \emph{Statistics and Computing} 17(4), 395--416, 2007.
+\bibitem{cinelli} M.~Cinelli, G.~De~Francisci~Morales, A.~Galeazzi,
+  W.~Quattrociocchi, M.~Starnini, The echo chamber effect on social media,
+  \emph{PNAS} 118(9), e2023301118, 2021.
+\end{thebibliography}
+\end{document}

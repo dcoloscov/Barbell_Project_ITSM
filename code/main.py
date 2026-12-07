@@ -46,7 +46,7 @@ R = 30
 N_WALKERS_DIST = 10000
 N_MAX = 25
 N_MAX_BRIDGES = 35
-N_REPORT = [2, 5, 10, 15, 20] # times reported in the dist table
+N_REPORT = [2, 5, 10, 15, 20, 25] # times reported in the dist table
 
 #pi(A) settings
 K_PI = 4
